@@ -39,7 +39,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); display: flex; flex-direction: column; font-size: 14px; }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
@@ -53,7 +53,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary:hover { background: var(--go-dark); filter: none; }
 .btn.small { padding: 2px 8px; font-size: 12px; }
 .btn.big { padding: 8px 18px; font-size: 14px; min-height: 36px; }
-select { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; background: var(--panel); color: var(--ink); }
 
 /* ---------- top bar ---------- */
 /* Logo and save status on the left, Open, Clear, New edition and Review & build on the right, all one height,
@@ -69,17 +68,16 @@ select { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; ba
 .save-status.saved { color: var(--ok-text); font-weight: 600; }
 .save-status.error { color: var(--att-text); font-weight: 600; }
 .top-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; flex: none; max-width: 100%; }
-.topbar .btn, .topbar select { height: 32px; padding: 0 12px; font-size: 13px; line-height: 1; }
-.topbar select { width: 10.5em; padding-right: 6px; }
+.topbar .btn { height: 32px; padding: 0 12px; font-size: 13px; line-height: 1; }
 
-/* ---------- the strip under the top bar (only the demo uses it) ---------- */
-.tabs { flex: none; padding: 8px 16px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.tabs:empty { display: none; }
+/* ---------- ?demo: the strip under the top bar ---------- */
+.demo-strip { flex: none; padding: 8px 16px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.demo-strip:empty { display: none; }
 /* ?demo: a strip saying it's the demo, and no buttons that start or clear a real gaff */
 .demo-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; max-width:720px; margin:0 auto; font-size:13px; }
 .demo-bar span { color:var(--muted); flex:1; min-width:200px; }
 .demo-bar a { color:var(--ink); font-weight:600; }
-body[data-demo] #clear-btn, body[data-demo] #new-btn { display:none; }
+body[data-demo] #clear-btn, body[data-demo] #intro-btn { display:none; }
 
 /* ---------- layout: the post fills the page below the top bar ---------- */
 .studio { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -215,7 +213,6 @@ body[data-demo] #clear-btn, body[data-demo] #new-btn { display:none; }
 .post .md-slot[contenteditable]:not(blockquote) { padding: 10px 12px; margin: 6px 0 14px; }
 .post .lines-slot[contenteditable] { padding: 9px 11px; margin: 6px 0 14px; min-height: 2.6em; }
 .post .lines-slot ul { margin-bottom: 0; }
-.post .lines-images img { max-height: 180px; }
 .post .slot-label { font: 600 14px var(--font); color: #1d1d1b; margin: 18px 0 4px; }
 
 /* Needs attention */
@@ -398,17 +395,6 @@ body[data-demo] #clear-btn, body[data-demo] #new-btn { display:none; }
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 20;
   background: #333; color: #fff; font: 13px var(--font); padding: 9px 14px; border-radius: 4px; max-width: min(560px, calc(100vw - 32px));
 }
-/* The walkthrough box, bottom right when the editor opens */
-.intro { position:fixed; right:max(16px, env(safe-area-inset-right, 0px)); bottom:16px; z-index:25; width:min(640px, calc(100vw - 32px)); background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:12px 16px 16px; font-size:14px; max-height:calc(100vh - 32px); overflow:auto; }
-.intro[hidden] { display:none; }
-.intro-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
-.intro-head h2 { margin:0; font-size:16px; flex:1; }
-.intro-x { background:none; border:0; color:var(--muted); font-size:22px; line-height:1; width:32px; height:32px; border-radius:4px; cursor:pointer; flex:none; }
-.intro-x:hover { background:var(--bg); color:var(--ink); }
-.intro video { display:block; width:100%; aspect-ratio:16 / 9; border-radius:6px; margin-bottom:10px; background:#000; }
-.intro video[hidden] { display:none; }
-.intro-text { margin:0 0 8px; color:var(--muted); line-height:1.45; }
-.intro-link { font-weight:600; color:var(--ink); text-underline-offset:2px; }
 .toast:not([hidden]) { display: flex; align-items: center; gap: 16px; }
 .toast[hidden] { display: none; }
 .toast-btn { background: none; border: 0; color: #9fe0b0; font: 700 13px var(--font); text-decoration: underline; cursor: pointer; padding: 4px 2px; }
@@ -418,13 +404,23 @@ dialog {
   background: var(--panel); color: var(--ink); box-shadow: 0 4px 20px rgba(0, 0, 0, .2);
 }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
-.dialog-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
-.dialog-body h3 { margin: 0; font-size: 18px; }
-/* Manage drafts */
-.manage-note { margin: 0; color: var(--muted); font-size: 13px; }
-.manage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
-.manage-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
-.manage-name { flex: 1; min-width: 160px; display: flex; flex-direction: column; font-weight: 600; }
-.manage-name small { font-weight: 400; color: var(--muted); }
-.btn.danger:hover { color: #b42318; border-color: #b42318; filter: none; }
-.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* The first visit: a welcome page in place of the editor, with nothing in the top bar */
+body[data-welcome] .studio, body[data-welcome] .top-actions { display: none; }
+.welcome-page { flex: 1; overflow: auto; padding: 32px 16px; }
+.welcome { max-width: 560px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); padding: 26px 28px 18px; }
+.welcome h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; }
+.welcome > p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.choice { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); padding: 12px 14px; margin-bottom: 10px; font-size: 15px; }
+.choice > div { flex: 1; }
+.choice small { display: block; color: var(--muted); font-size: 13px; }
+.choice .btn { min-width: 84px; justify-content: center; }
+/* How it works: the walkthrough, large */
+dialog.walk { width: min(1000px, calc(100vw - 32px)); padding: 14px 16px 16px; max-height: calc(100vh - 32px); }
+.walk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.walk-head h2 { margin: 0; font-size: 16px; flex: 1; }
+.walk-frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
+.walk-frame video { display: block; width: 100%; height: 100%; }
+.walk-frame video[hidden] { display: none; }
+.walk-missing { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: #c8c8c4; text-align: center; }
+.walk-missing[hidden] { display: none; }
+.walk-text { margin: 0; color: var(--muted); line-height: 1.45; }

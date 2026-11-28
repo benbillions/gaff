@@ -1,17 +1,14 @@
 /* store.js – the editor's "server", running in the browser instead.
    Used automatically when there's no Python server (e.g. on GitHub Pages).
-   Answers the same /api/... requests as app/server.py, keeping drafts,
-   earlier versions and built editions in this browser's storage. */
+   Answers the same /api/... requests as app/server.py, keeping drafts
+   and built editions in this browser's storage. */
 (function (root) {
   'use strict';
   const G = root.Gaff;
   const NAME = /^\d{4}-\d{2}-\d{2}$/;
-  const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2})\/(\d{8}-\d{6})$/;
-  const BACKUPS_KEPT = 20;
   const K = {
     draft: d => `gaff.draft.${d}`,
     edition: d => `gaff.edition.${d}`,
-    backups: d => `gaff.backups.${d}`,
   };
 
   /* ---------------- storage (falls back to memory if the browser blocks it) ---------------- */
@@ -33,37 +30,22 @@
   function setItem(k, v) {
     const s = storage();
     if (!s) { memory.set(k, v); return; }
-    try { s.setItem(k, v); return; } catch (e) {
+    try { s.setItem(k, v); } catch (e) {
       if (!isQuota(e)) { memory.set(k, v); return; }
-    }
-    // Full: drop the oldest earlier versions, then try once more.
-    for (const bk of keys('gaff.backups.')) {
-      const list = readJSON(bk, []);
-      if (list.length > 2) { try { s.setItem(bk, JSON.stringify(list.slice(-2))); } catch { /* ignore */ } }
-    }
-    try { s.setItem(k, v); } catch {
-      throw new Error('This browser’s storage is full. Delete old drafts under “Open a draft…” → Manage drafts.');
+      throw new Error('This browser’s storage is full.');
     }
   }
-  function removeItem(k) {
-    memory.delete(k);
-    const s = storage();
-    try { if (s) s.removeItem(k); } catch { /* blocked */ }
-  }
+  // Earlier versions used to be kept too; nothing can open them now, so free their space.
+  for (const k of keys('gaff.backups.')) { try { storage().removeItem(k); } catch { /* blocked */ } }
   function readJSON(k, fallback) {
     const raw = getItem(k);
     if (raw == null) return fallback;
     try { return JSON.parse(raw); } catch { return fallback; }
   }
 
-  /* ---------------- drafts, editions, earlier versions ---------------- */
+  /* ---------------- drafts and editions ---------------- */
 
   const dates = prefix => keys(prefix).map(k => k.slice(prefix.length)).filter(d => NAME.test(d)).sort().reverse();
-  const pad = n => String(n).padStart(2, '0');
-  function stamp(t = new Date()) {
-    return `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
-  }
-
   function dateName(ui) {
     const name = String((ui && ui.date) || '');
     if (!NAME.test(name)) throw new G.EditionError('Set the edition date first');
@@ -72,18 +54,7 @@
 
   function saveDraft(ui) {
     const name = dateName(ui);
-    const next = JSON.stringify(ui);
-    const old = getItem(K.draft(name));
-    if (old != null && old !== next) {
-      const list = readJSON(K.backups(name), []);
-      const last = list[list.length - 1];
-      const shrank = next.length < old.length * 0.6;
-      if (!last || Date.now() - last.at > 60000 || shrank) {
-        list.push({ stamp: stamp(), at: Date.now(), json: old });
-        setItem(K.backups(name), JSON.stringify(list.slice(-BACKUPS_KEPT)));
-      }
-    }
-    setItem(K.draft(name), next);
+    setItem(K.draft(name), JSON.stringify(ui));
     return 'this browser';
   }
 
@@ -105,40 +76,6 @@
     const ed = { date: G.isoDate(t), previous_edition: prevUi.posted_url || '' };
     for (const key of G.SECTION_KEYS) ed[key] = { author: (prevUi[key] && prevUi[key].author) || G.DEFAULT_AUTHORS[key] };
     return G.toUi(ed);
-  }
-
-  function listing() {
-    const drafts = dates('gaff.draft.');
-    const backups = {}, counts = {};
-    for (const d of drafts) {
-      const list = readJSON(K.backups(d), []);
-      if (list.length) { backups[d] = list.map(b => b.stamp).reverse().slice(0, 15); counts[d] = list.length; }
-    }
-    return { drafts, editions: dates('gaff.edition.'), backups, backup_counts: counts };
-  }
-
-  // Tidy up: a draft (with its earlier versions), one draft's earlier versions, or all of them. Built editions stay.
-  function deleteSaved(kind, name) {
-    if (kind === 'all-backups') { keys('gaff.backups.').forEach(removeItem); return listing(); }
-    if (!NAME.test(name || '')) throw new G.EditionError('bad name');
-    if (kind === 'backups') removeItem(K.backups(name));
-    else if (kind === 'draft') { removeItem(K.draft(name)); removeItem(K.backups(name)); }
-    else throw new G.EditionError('bad kind');
-    return listing();
-  }
-
-  function openSaved(kind, name) {
-    if (kind === 'backup') {
-      const m = BACKUP_NAME.exec(name || '');
-      if (!m) throw new G.EditionError('bad name');
-      const hit = readJSON(K.backups(m[1]), []).find(b => b.stamp === m[2]);
-      if (!hit) throw new G.EditionError('That earlier version is no longer kept');
-      return JSON.parse(hit.json);
-    }
-    if (!NAME.test(name || '')) throw new G.EditionError('bad name');
-    if (kind === 'draft') { const u = readJSON(K.draft(name), null); if (u) return u; }
-    if (kind === 'edition') { const e = readJSON(K.edition(name), null); if (e) return e.ui; }
-    throw new G.EditionError(`Nothing saved for ${name}`);
   }
 
   // The gaff being made now: the next Friday (today, if it's a Friday) that hasn't been built yet.
@@ -187,14 +124,11 @@
     try {
       switch (url.pathname) {
         case '/api/meta': return meta();
-        case '/api/list': return listing();
         case '/api/latest': return latest();
         case '/api/new': return scaffold(q.date || null);
-        case '/api/open': return openSaved(q.kind, q.name);
         case '/api/render': return G.renderUi(body || {}, false);
         case '/api/draft': return { saved: saveDraft(body || {}) };
         case '/api/build': return build(body || {});
-        case '/api/delete': return deleteSaved((body || {}).kind, (body || {}).name);
         default: throw new Error('not found');
       }
     } catch (e) {

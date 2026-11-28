@@ -1313,7 +1313,6 @@ async function copyPost(btn) {
   }
   built = res;
   if (copied) toast(`Copied. Paste it into the community. ${res.browser ? 'Saved in this browser.' : 'Saved.'}`);
-  loadList();
   setTimeout(renderReview, 1600);
 }
 
@@ -1367,7 +1366,6 @@ const scheduleSave = debounce(async () => {
   try {
     await api('/api/draft', ed);
     markSaved();
-    loadList();
   } catch (err) {
     saveStatus('error', 'Not saved: ' + err.message);
   }
@@ -1380,91 +1378,17 @@ function changed() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Open / new / build                                                  */
+/* Clear the page                                                      */
 /* ------------------------------------------------------------------ */
-
-async function loadList() {
-  const { drafts, editions, backups = {} } = await api('/api/list');
-  const stamp = s => `${s.slice(6, 8)}/${s.slice(4, 6)} ${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}`;
-  if (DEMO) return;
-  $('#open-select').innerHTML = '<option value="">Open a draft…</option>' +
-    '<optgroup label="Try it"><option value="demo">Demo gaff (made-up, never saved)</option></optgroup>' +
-    (drafts.length ? '<optgroup label="Tidy up"><option value="manage">Manage drafts…</option></optgroup>' : '') +
-    (drafts.length ? `<optgroup label="Drafts">${drafts.map(n => `<option value="draft:${n}">${n}</option>`).join('')}</optgroup>` : '') +
-    (editions.length ? `<optgroup label="Built editions">${editions.map(n => `<option value="edition:${n}">${n}</option>`).join('')}</optgroup>` : '') +
-    Object.entries(backups).map(([d, list]) => list.length
-      ? `<optgroup label="Earlier versions of ${d}">${list.map(s => `<option value="backup:${d}/${s}">${d} as at ${stamp(s)}</option>`).join('')}</optgroup>` : '').join('');
-}
 
 // "2026-12-04" → "4th December 2026"
 const niceDate = d => { const t = Gaff.parseDate(d); return t === null ? d : Gaff.ordinalDate(t); };
 
-// Open a draft… → Manage drafts…: delete a draft, or clear the earlier versions kept of one or all of them.
-async function manageDrafts() {
-  const { drafts, backup_counts: counts = {} } = await api('/api/list');
-  const dlg = $('#done-dialog');
-  const anyBackups = Object.values(counts).some(Boolean);
-  $('#done-body').replaceChildren(
-    el('h3', { id: 'dialog-title' }, 'Manage drafts'),
-    el('p', { class: 'manage-note' }, MODE === 'browser' ? 'These are saved in this browser.' : 'These are saved in drafts/ on this computer. Built editions aren’t affected.'),
-    drafts.length ? el('ul', { class: 'manage-list' }, ...drafts.map(d => {
-      const n = counts[d] || 0;
-      return el('li', {},
-        el('span', { class: 'manage-name' }, niceDate(d), d === ed.date ? ' (open now)' : '',
-          el('small', {}, n ? `${n} earlier version${n === 1 ? '' : 's'}` : 'No earlier versions')),
-        n ? el('button', { type: 'button', class: 'btn', 'aria-label': `Clear the earlier versions of ${niceDate(d)}`, onclick: () => tidy('backups', d) }, 'Clear earlier versions') : '',
-        el('button', { type: 'button', class: 'btn danger', 'aria-label': `Delete the ${niceDate(d)} draft`, onclick: () => tidy('draft', d) }, 'Delete draft'));
-    })) : el('p', {}, 'No drafts saved.'),
-    el('div', { class: 'dialog-actions' },
-      anyBackups ? el('button', { type: 'button', class: 'btn', onclick: () => tidy('all-backups', '') }, 'Clear all earlier versions') : '',
-      el('button', { class: 'btn' }, 'Close')));
-  if (!dlg.open) dlg.showModal();
-}
-
-async function tidy(kind, name) {
-  const ask = {
-    draft: `Delete the ${niceDate(name)} draft and its earlier versions?`,
-    backups: `Clear the earlier versions of ${niceDate(name)}? The draft itself stays.`,
-    'all-backups': 'Clear the earlier versions of every draft? The drafts themselves stay.',
-  }[kind];
-  if (!confirm(`${ask}\n\nThis can’t be undone.`)) return;
-  try {
-    await api('/api/delete', { kind, name });
-  } catch (err) {
-    return toast(`Couldn’t delete: ${err.message}`);
-  }
-  if (kind === 'draft' && name === ed.date) {
-    // The open draft has gone: go back to this week's gaff (a fresh one if this was it).
-    ed = await api('/api/latest');
-    ed._done = ed._done || {};
-    Object.keys(attempted).forEach(k => delete attempted[k]);
-    openItems.clear();
-    await refresh();
-    active = firstOpenStep();
-    renderFromTop();
-  }
-  await loadList();
-  toast({ draft: 'Draft deleted.', backups: 'Earlier versions cleared.', 'all-backups': 'All earlier versions cleared.' }[kind]);
-  manageDrafts();
-}
-
-async function openSaved(value) {
-  const [kind, name] = value.split(':');
-  if (kind === 'backup' && !confirm('Open this earlier version? It becomes the current draft as soon as you edit it (the version you have now is kept as a backup).')) return;
-  ed = await api(`/api/open?kind=${kind}&name=${encodeURIComponent(name)}`);
-  ed._done = ed._done || {};
-  Object.keys(attempted).forEach(k => delete attempted[k]);
-  await refresh();
-  active = firstOpenStep();
-  renderFromTop();
-  saveStatus('saved', `Opened ${kind === 'backup' ? 'an earlier version' : kind} ${kind === 'backup' ? '' : name}`.trim());
-}
-
 // Start this week's gaff again from a blank page (same date; last week's link and the usual authors filled in).
-// Undo puts it straight back, and the old version is kept under Open a draft… → Earlier versions.
+// Undo puts it straight back.
 async function clearPage() {
   const name = lastRender?.title || 'this gaff';
-  if (!confirm(`Clear everything on this page and start ${name} again?\n\nYou can press Undo straight after. The old version is also kept under “Open a draft…” → Earlier versions.`)) return;
+  if (!confirm(`Clear everything on this page and start ${name} again?\n\nYou can press Undo straight after.`)) return;
   const fresh = await api(/^\d{4}-\d{2}-\d{2}$/.test(ed.date || '') ? `/api/new?date=${encodeURIComponent(ed.date)}` : '/api/new');
   undoable('Page cleared.', () => {
     ed = { ...fresh, _done: {} };
@@ -1473,24 +1397,6 @@ async function clearPage() {
     Object.keys(attempted).forEach(k => delete attempted[k]);
   });
   $('#scroll').scrollTop = 0;
-}
-
-async function newEdition() {
-  const next = await api('/api/new');
-  const date = prompt('Date for the new edition (YYYY-MM-DD):', next.date);
-  if (!date) return;
-  const { drafts } = await api('/api/list');
-  if (drafts.includes(date)) {
-    const fresh = confirm(`There’s already a draft for ${date}.\n\nOK = start ${date} again from scratch (the current draft is kept under Open… → Earlier versions)\nCancel = open the existing draft`);
-    if (!fresh) return openSaved(`draft:${date}`);
-  }
-  ed = date === next.date ? next : await api(`/api/new?date=${encodeURIComponent(date)}`);
-  ed._done = {};
-  Object.keys(attempted).forEach(k => delete attempted[k]);
-  active = 'header';
-  await refresh();
-  renderFromTop();
-  changed();
 }
 
 /* Files: keep a copy of a draft outside the browser, or move it to another computer. */
@@ -1537,18 +1443,10 @@ async function init() {
     await refresh();
     active = firstOpenStep();
     renderFromTop();
-    await loadList();
   }
 
-  showIntro();
-  $('#open-select').onchange = e => {
-    const v = e.target.value;
-    e.target.value = '';
-    if (v === 'demo') location.href = siteUrl() + '?demo';
-    else if (v === 'leave') location.href = siteUrl();
-    else if (v === 'manage') manageDrafts(); else if (v) openSaved(v);
-  };
-  $('#new-btn').onclick = newEdition;
+  firstVisit();
+  $('#intro-btn').onclick = showWelcome;
   $('#clear-btn').onclick = clearPage;
   $('#review-btn').onclick = () => goTo('review');
   setInterval(showSaved, 30000);
@@ -1564,31 +1462,49 @@ async function loadDemo() {
   ed = { ...base, ...(await res.json()), date: base.date };
   ed._done = ed._done || {};
   document.body.dataset.demo = '';
-  $('#tabs').replaceChildren(el('div', { class: 'demo-bar' }, el('b', {}, 'Demo gaff'),
+  $('#demo-strip').replaceChildren(el('div', { class: 'demo-bar' }, el('b', {}, 'Demo gaff'),
     el('span', {}, 'Made-up content for showing the editor. Nothing you do here is saved.'),
     el('a', { href: siteUrl() }, 'Leave the demo')));
-  $('#open-select').innerHTML = '<option value="">Demo gaff</option><option value="leave">Leave the demo</option>';
   saveStatus('saving', 'Demo · not saved');
   await refresh();
   active = firstOpenStep();
   renderFromTop();
 }
 
-// When the editor opens: the walkthrough in a small box, until it's dismissed (remembered in this browser).
-// It plays the video if static/walkthrough.mp4 is there; otherwise it links to the walkthrough.
-function showIntro() {
-  let gone = false;
-  try { gone = localStorage.getItem('gaff.introDismissed') === '1'; } catch { /* storage unavailable */ }
-  if (gone) return;
-  const box = $('#intro'), video = $('#intro-video');
-  box.hidden = false;
-  video.addEventListener('loadeddata', () => { video.hidden = false; $('#intro-link').hidden = true; video.play().catch(() => {}); }, { once: true });
-  video.src = 'static/walkthrough.mp4';
-  $('#intro-close').onclick = () => {
-    box.hidden = true;
-    video.pause();
-    try { localStorage.setItem('gaff.introDismissed', '1'); } catch { /* storage unavailable */ }
+// The first visit in this browser: the welcome page in place of the editor, until Start is pressed
+// (remembered in this browser). Never in the demo.
+function firstVisit() {
+  let seen = false;
+  try { seen = localStorage.getItem('gaff.welcomed') === '1'; } catch { /* storage unavailable */ }
+  if (!seen && !DEMO) showWelcome();
+}
+// The welcome page: on the first visit, and from the Intro button.
+function showWelcome() {
+  document.body.dataset.welcome = '';
+  $('#welcome-date').textContent = `The ${niceDate(ed.date)} edition, ready to fill in`;
+  $('#welcome').hidden = false;
+  $('#welcome-watch').onclick = showWalkthrough;
+  $('#welcome-start').onclick = () => {
+    try { localStorage.setItem('gaff.welcomed', '1'); } catch { /* storage unavailable */ }
+    $('#welcome').hidden = true;
+    delete document.body.dataset.welcome;
+    renderFromTop();
+    $('#thread-title').focus();
   };
+  $('#welcome-start').focus();
+}
+
+// How it works: the walkthrough video (static/walkthrough.mp4), large, in the page.
+function showWalkthrough() {
+  const dlg = $('#walk'), video = $('#walk-video');
+  if (!video.src) {
+    video.addEventListener('error', () => { video.hidden = true; $('#walk-missing').hidden = false; }, { once: true });
+    video.src = 'static/walkthrough.mp4';
+  }
+  $('#walk-close').onclick = () => dlg.close();
+  dlg.addEventListener('close', () => video.pause(), { once: true });
+  dlg.showModal();
+  if (!video.hidden) video.play().catch(() => {});
 }
 
 init().catch(err => {
