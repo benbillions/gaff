@@ -1,0 +1,430 @@
+/* The gaff editor. Plain black, white and grey; colour only where it means something:
+   green = done / continue, amber = needs attention. */
+
+:root {
+  --bg: #f4f4f2;
+  --panel: #fff;
+  --ink: #1d1d1b;
+  --muted: #6b6b66;
+  --line: #e2e2dd;
+  --code-bg: #fafaf7;
+  --focus: #333;
+  --box: #8f8f8a;          /* edge of boxes you type into (3:1 against white) */
+  --go: #1e7b3c;
+  --go-dark: #17642f;
+  --go-soft: #e7f3ea;
+  --warn: #9a5b00;
+  --warn-soft: #fff4dc;
+  --warn-line: #b8760f;
+  --ok-text: #1e7b3c;                                             /* done / saved, in the editor around the post */
+  --att-bg: #fff4dc; --att-text: #9a5b00;                         /* needs attention, around the post */
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
+  color-scheme: light;
+}
+/* Dark mode for the editor around the post; the post itself always stays light, like the community. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --panel: #1f1f1d; --ink: #ecece8; --muted: #a2a29c; --line: #34342f;
+    --code-bg: #191917; --focus: #bbb; color-scheme: dark;
+    --ok-text: #8fd6a4; --att-bg: #3a2c12; --att-text: #f0b860;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161615; --panel: #1f1f1d; --ink: #ecece8; --muted: #a2a29c; --line: #34342f;
+  --code-bg: #191917; --focus: #bbb; color-scheme: dark;
+  --ok-text: #8fd6a4; --att-bg: #3a2c12; --att-text: #f0b860;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); display: flex; flex-direction: column; font-size: 14px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- buttons ---------- */
+.btn {
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px;
+  padding: 4px 10px; cursor: pointer; white-space: nowrap; font-size: 13px; line-height: 1.4;
+}
+.btn:hover { filter: brightness(.96); }
+.btn.primary { background: var(--go); border-color: var(--go); color: #fff; font-weight: 600; padding: 4px 13px; }
+.btn.primary:hover { background: var(--go-dark); filter: none; }
+.btn.small { padding: 2px 8px; font-size: 12px; }
+.btn.big { padding: 8px 18px; font-size: 14px; min-height: 36px; }
+select { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; background: var(--panel); color: var(--ink); }
+
+/* ---------- top bar ---------- */
+/* Logo and save status on the left, Open, Clear, New edition and Review & build on the right, all one height,
+   lined up with the post's edges below. */
+.topbar { padding: 8px 0; background: var(--panel); color: var(--ink); border-bottom: 1px solid var(--line); }
+.topbar-inner { width: 100%; max-width: 752px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 8px 16px; }
+.brand { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.logo { font-weight: 700; font-size: 15px; }
+.brand-sub { color: var(--muted); font-size: 13px; }
+/* Logo with "✓ Saved" underneath, so the buttons always fit on one row */
+.brand-block { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.save-status { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.25em; }
+.save-status.saved { color: var(--ok-text); font-weight: 600; }
+.save-status.error { color: var(--att-text); font-weight: 600; }
+.top-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; flex: none; max-width: 100%; }
+.topbar .btn, .topbar select { height: 32px; padding: 0 12px; font-size: 13px; line-height: 1; }
+.topbar select { width: 10.5em; padding-right: 6px; }
+
+/* ---------- the strip under the top bar (only the demo uses it) ---------- */
+.tabs { flex: none; padding: 8px 16px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.tabs:empty { display: none; }
+/* ?demo: a strip saying it's the demo, and no buttons that start or clear a real gaff */
+.demo-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; max-width:720px; margin:0 auto; font-size:13px; }
+.demo-bar span { color:var(--muted); flex:1; min-width:200px; }
+.demo-bar a { color:var(--ink); font-weight:600; }
+body[data-demo] #clear-btn, body[data-demo] #new-btn { display:none; }
+
+/* ---------- layout: the post fills the page below the top bar ---------- */
+.studio { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.canvas-scroll { container-type: inline-size; flex: 1; position: relative; overflow: auto; background: var(--bg); padding: 20px 16px 120px; color-scheme: light; }   /* relative: keeps hidden screen-reader text inside the scroller */
+
+@media (max-width: 720px) {
+  .topbar-inner { flex-wrap: wrap; }
+}
+
+/* The thread's title above the post, like on the community */
+.page-title { max-width: 720px; margin: 0 auto 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.page-title h1 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; color: var(--ink); }
+/* Edit | See it as members will */
+.view-switch { margin-left: auto; display: inline-flex; border: 1px solid var(--box); border-radius: 6px; overflow: hidden; }
+.view-opt { border: 0; background: var(--panel); color: var(--ink); padding: 5px 12px; font: 13px var(--font); cursor: pointer; min-height: 30px; }
+.view-opt + .view-opt { border-left: 1px solid var(--box); }
+.view-opt.on { background: var(--ink); color: var(--panel); font-weight: 600; }
+/* When it goes out, and what's left */
+.due-line { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 13px; color: var(--muted); }
+.due-line[hidden] { display: none; }
+.due-pill { color: var(--ok-text); border: 1px solid currentColor; border-radius: 999px; padding: 1px 10px; font-weight: 600; }
+.due-line.soon .due-pill { color: var(--att-text); }
+
+/* ---------- Review & build ---------- */
+#review { max-width: 720px; margin: 0 auto; }
+.review-card { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; margin-bottom: 16px; }
+.step-title { font-size: 17px; margin: 0 0 4px; }
+.review-list { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 6px; }
+.review-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+.review-list .num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; border: 1.5px solid var(--muted); color: var(--muted); flex: none; }
+.review-list .done .num { background: var(--go); border-color: var(--go); color: #fff; }
+.review-list .warn .num { background: var(--warn); border-color: var(--warn); color: #fff; }
+.review-list .skipped .num { border-style: dashed; }
+.review-name { flex: 1; display: flex; flex-direction: column; font-weight: 600; }
+.review-name small { font-weight: 400; color: var(--muted); }
+/* Review & post: numbered steps for posting on the community */
+.post-steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pstep { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.pnum { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--go); color: var(--ok-text); font-weight: 700; display: grid; place-items: center; }
+.pstep.done .pnum { background: var(--go); color: #fff; }
+.pbody { flex: 1; min-width: 0; }
+.pbody h3 { margin: 2px 0; font-size: 15px; }
+.phelp { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.45; max-width: 62ch; }
+.pbody .phelp + .phelp { margin-top: -4px; }
+.pbody code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.pbody .link-box { width: 100%; max-width: 560px; padding: 8px 10px; border: 1px solid var(--box); border-radius: 4px; background: var(--panel); }
+.pbody .review-list { margin: 10px 0 0; }
+.md-copy { margin: 12px 0 0; max-height: 320px; overflow: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px;
+  white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.missing-box { border-left: 3px solid var(--warn-line); background: var(--att-bg); border-radius: 0 6px 6px 0; padding: 10px 14px; margin: 8px 0 4px; }
+.missing-head { margin: 0; font-weight: 700; color: var(--att-text); }
+.missing-box ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.7; }
+.missing-box .linkish { display: inline-block; min-height: 24px; padding: 2px 0; }   /* a big enough target to press */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+
+/* ======================================================================
+   The post (always light, like the community)
+   ====================================================================== */
+.post {
+  background: #fff; color: #1d1d1b; border: 1px solid #ddd; border-radius: 2px; padding: 20px 22px;
+  font: 14px/1.6 var(--font); max-width: 720px; margin: 0 auto;
+}
+.post p { margin: 0 0 1em; }
+.post h1, .post h2, .post h3 { font-size: 20px; font-weight: 700; margin: .9em 0 .4em; }
+.post h4, .post .byline { font-size: 16px; font-weight: 700; margin: .6em 0 .8em; }
+.post hr { border: 0; border-top: 2px solid #1d1d1b; margin: 1.2em 0; }
+.post a { color: #1d1d1b; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.post a.mention { color: inherit; text-decoration: none; }
+.post ul { padding-left: 22px; margin: 0 0 1em; list-style: square; }
+.post img { max-width: 100%; height: auto; vertical-align: middle; }
+.post code { background: #f4f4f2; padding: 1px 4px; border-radius: 3px; font-size: 12.5px; }
+/* Quotes: a light grey box with a line on the left */
+.post blockquote { background: #f4f4f2; border-left: 3px solid #cfcfca; border-radius: 0 4px 4px 0; padding: 10px 14px; margin: 6px 0 16px; }
+.post blockquote p:last-child { margin-bottom: 0; }
+/* From the Markdown preview: "⚠ title needed", and "text\n---" turning into a heading */
+.post .placeholder { background: #e8e8e8; border-radius: 3px; padding: 0 3px; }
+.post .setext-warning { outline: 2px dashed #555; outline-offset: 3px; }
+
+/* Parts added for you, and a picture that couldn't load from the community */
+.post .fixed { position: relative; border-radius: 4px; }
+.post .missing { color: #333; background: #f3f3f3; border-radius: 3px; padding: 0 4px; font-style: italic; }
+.post .img-missing {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; border: 1px dashed var(--box); border-radius: 4px;
+  background: #fafaf8; color: #6b6b66; font: 12.5px var(--font);
+}
+.post .img-open { font: 600 13px var(--font); }
+.post .img-opens { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -6px 0 12px; }
+.post img.img-broken { min-width: 120px; min-height: 40px; outline: 1px dashed var(--box); }
+
+/* ---------- sections and where you are ---------- */
+.post .sec { position: relative; margin: 40px 0 0; }
+.post .sec:first-child { margin-top: 0; }
+.post .sec > hr.fixed:first-of-type { margin: 0 0 16px; }
+/* The section you're working on: a green outline all round, with a tag on its top edge */
+.post .sec.current { border: 2px solid var(--go); border-radius: 8px; padding: 28px 24px 20px; scroll-margin-top: 24px; }
+.post .sec.current:first-child { margin-top: 14px; }
+.post .sec.current::before {
+  content: "You’re working on this"; position: absolute; top: -13px; left: 18px;
+  background: var(--go); color: #fff; font: 600 12.5px/1.6 var(--font); padding: 1px 10px; border-radius: 4px;
+}
+.post .sec.current > hr.fixed:first-of-type { display: none; }
+
+/* The heading line with its status: "✓ Done [Edit]" */
+.post .sec-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.post .sec-title-row > h2, .post .sec-title-row > p { margin-right: auto; }
+.post .sec-title-row > h2 { margin-top: 0; }
+.post .sec-status { display: flex; align-items: center; gap: 10px; font: 13px var(--font); color: #5f5f5a; white-space: nowrap; }
+
+/* "by @name": a small box sized to the name */
+.post .by-line { display: flex; align-items: center; gap: 2px; margin: 4px 0 14px; }
+.post .author-box { font: italic 700 16px var(--font); color: #1d1d1b; border: 1px solid var(--box); border-radius: 4px; background: #fff; padding: 3px 7px; }
+.post .author-box:focus { outline: 2px solid #333; outline-offset: 0; border-color: #333; }
+
+
+/* ---------- boxes you type or paste into ---------- */
+.post .slot { border-radius: 4px; }
+.post .slot[contenteditable] { outline: 1px solid var(--box); outline-offset: 0; background: #fff; min-height: 1.6em; cursor: text; }
+.post .slot[contenteditable]:hover { outline-color: #5f5f5a; }
+.post .slot[contenteditable]:focus { outline: 2px solid #333; }
+.post .slot[contenteditable]:empty::before, .post .slot[contenteditable].is-empty::before {
+  content: attr(data-placeholder); color: #6e6e69; font-weight: 400; font-style: normal; pointer-events: none;
+}
+.post .slot p:last-child { margin-bottom: 0; }
+
+.post .text-slot { margin: 2px 0; }
+.post .text-slot[contenteditable] { padding: 9px 11px; margin: 4px 0 6px; }
+.post .inline-slot { display: inline-block; min-width: 3ch; }
+.post .inline-slot[contenteditable] { padding: 2px 6px; margin: 0 2px; }
+.post .title-slot.bold { font-weight: 700; }
+.post .linked { text-decoration: underline; text-underline-offset: 3px; }
+.post .greeting { margin: 0 0 12px; }
+.post blockquote.slot[contenteditable] { background: #fff; border-left: 0; border-radius: 4px; padding: 12px 14px; margin: 6px 0 4px; min-height: 90px; }
+.post .md-slot[contenteditable]:not(blockquote) { padding: 10px 12px; margin: 6px 0 14px; }
+.post .lines-slot[contenteditable] { padding: 9px 11px; margin: 6px 0 14px; min-height: 2.6em; }
+.post .lines-slot ul { margin-bottom: 0; }
+.post .lines-images img { max-height: 180px; }
+.post .slot-label { font: 600 14px var(--font); color: #1d1d1b; margin: 18px 0 4px; }
+
+/* Needs attention */
+.post .slot.problem, .post .link-chip.problem, .post .q input.problem { outline: 2px solid var(--warn-line) !important; outline-offset: 0; }
+.post .slot-hint {
+  font: 12px/1.45 var(--font); color: var(--warn); background: var(--warn-soft);
+  border-left: 3px solid var(--warn-line); border-radius: 0 4px 4px 0; padding: 4px 9px; margin: 8px 0 10px;
+}
+.post .slot-hint::before { content: "\26A0\FE0E  "; content: "\26A0\FE0E  " / ""; }
+
+/* The thread link under the title: "Link: community… [Change link]" */
+.post .chip-wrap { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; font: 13px var(--font); color: #5f5f5a; min-width: 0; }
+.post .chip-wrap + .fixed, .post .chip-wrap + p { margin-top: 14px; }
+.post .chip-wrap:empty { display: none; }
+.post .link-label { flex: none; }
+.post .link-url { color: #5f5f5a; font-weight: 400; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.post .link-url:hover { text-decoration: underline; }
+.post .link-chip {
+  flex: none; font: 13px var(--font); color: #1d1d1b; background: #fff;
+  border: 1px solid #b5b5b0; border-radius: 4px; padding: 4px 10px; cursor: pointer;
+}
+.post .link-chip:hover { border-color: #333; }
+.post .link-input { font: 14px var(--font); width: 100%; max-width: 560px; padding: 8px 10px; border: 1px solid #333; border-radius: 4px; }
+
+/* Beside each section, outside the post's left edge: whose it is, like names down the side of a script, then its numbered circle */
+.post .sec > .sec-mark { position: absolute; right: calc(100% + 37px); top: 14px; display: flex; align-items: center; gap: 10px; font-family: var(--font); }
+.post .sec-who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; max-width: 170px; min-width: 0; }
+.post .sec-who b { font-size: 13px; color: #1d1d1b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post .sec-who small { font-size: 11.5px; color: #5f5f5a; white-space: nowrap; }
+.post .sec-num {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 14px var(--font); line-height: 1;
+  border: 2px solid var(--box); color: #5f5f5a; background: #f4f4f2;
+}
+.post .sec.todo > .sec-mark { top: 18px; }
+.post .sec#sec-header > .sec-mark { top: 0; }
+.post .sec.current > .sec-mark { right: calc(100% + 39px); top: 20px; }
+.post .sec-num.current { background: #fff; border-color: var(--go); color: var(--go); box-shadow: 0 0 0 4px var(--go-soft); }
+.post .sec-num.done { background: var(--go); border-color: var(--go); color: #fff; }
+.post .sec-num.skipped { border-style: dashed; }
+.post .sec-num.warn { background: var(--warn); border-color: var(--warn); color: #fff; }
+/* Not enough room beside the post: the circle and name sit in one row just above the section instead */
+@container (max-width: 1240px) {
+  .post .sec > .sec-mark { position: static; flex-direction: row-reverse; justify-content: flex-end; margin: 0 0 10px; }
+  .post .sec.current > .sec-mark { margin-top: -6px; }
+  .post .sec-who { flex-direction: row; align-items: baseline; gap: 6px; max-width: none; }
+}
+
+/* Finished: one light green line with Edit (amber if something now needs a look) */
+.post .done-box { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; border: 1px solid #b9dcc3; background: #e7f3ea; border-radius: 6px; padding: 16px 20px; font-family: var(--font); }
+.post .done-text { flex: 1; min-width: 220px; }
+.post .done-box h2 { margin: 0; }
+.post .done-tick { color: var(--go); }
+.post .done-text p { margin: 2px 0 0; color: #2a5d3a; font-size: 15px; }
+.post .done-text a { color: inherit; font-weight: 400; }
+.post .needs-look .done-box { border-color: var(--warn-line); background: #fff4dc; }
+.post .needs-look .done-tick, .post .needs-look .done-text p { color: #7a4800; }
+.post .sec.done-card > .sec-mark { top: 22px; }
+
+/* Started but not ticked off yet: a plain card with "Carry on" */
+.post .prog-card { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; border: 1px solid #cfcfca; border-radius: 6px; padding: 16px 20px; font-family: var(--font); }
+.post .prog-card .prog-text { flex: 1; min-width: 220px; }
+.post .prog-card h2 { margin: 0; }
+.post .prog-card p { margin: 2px 0 0; color: #5f5f5a; font-size: 15px; }
+.post .sec.progress > .sec-mark { top: 22px; }
+
+/* Skipped this week: grey stripes, a dark badge and the title crossed out */
+.post .skip-card {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border: 1px solid #d6d6d0; border-radius: 6px;
+  background: repeating-linear-gradient(135deg, #f3f3f0 0 10px, #ebebe7 10px 20px); font-family: var(--font);
+}
+.post .skip-text { flex: 1; min-width: 220px; }
+.post .skip-badge { display: inline-block; background: #4a4a46; color: #fff; font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; margin-bottom: 6px; }
+.post .skipped-card h2 { margin: 0; color: #5f5f5a; }
+.post .skipped-card h2 s { text-decoration-thickness: 2px; }
+.post .skip-note { margin: 2px 0 0; color: #5f5f5a; }
+.post .sec.skipped-card > .sec-mark { top: 26px; }
+
+/* The Header when everything's worked out: one line with a tick */
+.post .header-summary { display: flex; align-items: center; gap: 12px; font-family: var(--font); margin: 0 0 4px; }
+.post .header-summary p { margin: 0; flex: 1; }
+/* Standard text in the section you're on: a thin box with a label on its top edge */
+.post .std-box { position: relative; border: 1px solid #cfcfca; border-radius: 6px; background: #f3f3f1; padding: 18px 16px 12px; margin: 24px 0; }
+.post .std-label { position: absolute; top: -10px; left: 12px; background: #fff; border: 1px solid #cfcfca; border-radius: 4px; padding: 0 6px; font: 600 12px/1.6 var(--font); color: #5f5f5a; }
+.post .std-box .std-text > :last-child { margin-bottom: 0; }
+
+/* "Find their intro post: new members on the community ↗" above a new member's title box */
+.post .find-help { font: 13px/1.45 var(--font); color: #5f5f5a; margin: 0 0 4px; }
+.post .find-help a { font-weight: 600; }
+.post .slot-hint.dup .linkish { font-size: inherit; }
+
+/* Not started yet: a dashed "to do" card with one big green button */
+.post .todo-card { border: 2px dashed var(--box); border-radius: 6px; background: #fbfbf9; padding: 20px 24px; font-family: var(--font); }
+.post .todo-card h2 { margin: 0; }
+.post .todo-about { font-size: 15px; color: #5f5f5a; margin: 4px 0 0; }
+.post .todo-about a { color: #1d1d1b; font-weight: 400; }
+.post .todo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+
+/* ---------- stories, members, anniversaries ---------- */
+/* A finished one, folded to a single line */
+.post .item.folded { display: flex; align-items: center; gap: 14px; border: 1px solid #e3e3df !important; border-radius: 6px; padding: 12px 16px; margin: 8px 0; font-family: var(--font); }
+.post .fold-tick { color: var(--go); font-weight: 700; font-size: 16px; }
+.post .fold-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.post .fold-title { margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post .fold-facts { font-size: 13px; color: #5f5f5a; }
+@media (max-width: 520px) {
+  .post .item.folded { flex-wrap: wrap; }
+  .post .fold-text { flex-basis: calc(100% - 32px); }
+  .post .fold-title { white-space: normal; }
+  .post .item.folded .item-tools { margin-left: 30px; }
+}
+/* "Paste it here" under an empty box */
+.post .paste-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 14px; font-family: var(--font); }
+.post .paste-row[hidden] { display: none; }
+/* A green Paste button beside a box */
+.post .paste-beside { display: flex; align-items: flex-start; gap: 10px; }
+.post .paste-beside > :first-child { flex: 1; min-width: 0; }
+.post .paste-beside > .paste-btn { flex: none; margin-top: 4px; }
+.post .paste-btn[hidden] { display: none; }
+.post .by-line .paste-btn { margin-left: 10px; font-style: normal; }
+.post .paste-help { font-size: 13px; color: #5f5f5a; }
+.post .item { position: relative; padding: 18px 0 10px; }
+.post .sec.current .item + .item { border-top: 1px solid #e3e3df; }
+.post .item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.post .item-name { font: 600 13px var(--font); color: #5f5f5a; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+.post .item-tools { display: flex; gap: 6px; }
+.post .item-btn, .post .status-btn {
+  font: 13px var(--font); color: #1d1d1b; background: #fff; border: 1px solid #b5b5b0; border-radius: 4px; padding: 3px 10px; cursor: pointer;
+}
+.post .status-btn { padding: 4px 12px; }
+.post .item-btn:hover, .post .status-btn:hover { border-color: #333; }
+.post .item-btn.remove:hover { color: #b42318; border-color: #b42318; }
+
+/* Each new member's avatar (picked at random), as it will appear in the post */
+.post .avatar-pick { margin: 4px 0 10px; }
+.post .avatar-pic { width: 46px; height: 46px; border-radius: 4px; overflow: hidden; background: #ececea; display: block; }
+.post .avatar-pic img { width: 46px; height: 46px; object-fit: cover; display: block; }
+
+/* "+ Add a section here" */
+.post .add-section {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; text-align: left; margin: 16px 0 24px;
+  border: 1px dashed #bbb; background: none; border-radius: 4px; padding: 12px 14px; cursor: pointer;
+  font: 600 13px var(--font); color: #444;
+}
+.post .add-section:hover { border-color: #333; color: #000; }
+.post .add-section .plus { font-size: 15px; }
+.post .add-section small { flex-basis: 100%; font: 400 12px var(--font); color: #6b6b66; padding-left: 20px; }
+
+/* "Mark … done & continue" */
+.post .sec-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 24px 0 0; font-family: var(--font); }
+.post .sec-actions .problems { flex: 1 1 100%; }
+.post .sec-actions .problems .slot-hint { margin: 0; }
+
+/* ---------- Header step: plain questions ---------- */
+.post .questions { margin: 6px 0 4px; font-family: var(--font); }
+.post .q { margin: 0 0 22px; }
+.post .q-row { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.post .q-label { font-size: 15px; font-weight: 600; color: #1d1d1b; margin: 0 0 4px; }
+.post .q-help { font-size: 13px; line-height: 1.45; color: #5f5f5a; margin: 0 0 8px; max-width: 52ch; }
+.post .q-help.after { margin: 6px 0 0; }
+.post .q input, .post .extra input.link-box {
+  font: 15px var(--font); color: #1d1d1b; background: #fff;
+  border: 1px solid var(--box); border-radius: 4px; padding: 9px 11px; min-height: 42px;
+}
+.post .q input.short { width: 7em; }
+.post .q input.link-box { width: 100%; max-width: 560px; }
+.link-row { display: flex; align-items: center; gap: 12px; }
+.link-row .link-box { flex: 1; min-width: 0; }
+.open-link { flex: none; font: 600 14px var(--font); color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.open-link[hidden], .link-row .btn[hidden] { display: none; }
+.link-row .btn { flex: none; }
+.post .q-help a, .phelp a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.post .q input:focus, .post .extra input.link-box:focus { outline: 2px solid #333; outline-offset: 1px; border-color: #333; }
+.post .q .slot-hint { margin: 8px 0 0; }
+
+/* ======================================================================
+   Messages and dialogs
+   ====================================================================== */
+.toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 20;
+  background: #333; color: #fff; font: 13px var(--font); padding: 9px 14px; border-radius: 4px; max-width: min(560px, calc(100vw - 32px));
+}
+/* The walkthrough box, bottom right when the editor opens */
+.intro { position:fixed; right:max(16px, env(safe-area-inset-right, 0px)); bottom:16px; z-index:25; width:min(640px, calc(100vw - 32px)); background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 40px rgba(0,0,0,.22); padding:12px 16px 16px; font-size:14px; max-height:calc(100vh - 32px); overflow:auto; }
+.intro[hidden] { display:none; }
+.intro-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.intro-head h2 { margin:0; font-size:16px; flex:1; }
+.intro-x { background:none; border:0; color:var(--muted); font-size:22px; line-height:1; width:32px; height:32px; border-radius:4px; cursor:pointer; flex:none; }
+.intro-x:hover { background:var(--bg); color:var(--ink); }
+.intro video { display:block; width:100%; aspect-ratio:16 / 9; border-radius:6px; margin-bottom:10px; background:#000; }
+.intro video[hidden] { display:none; }
+.intro-text { margin:0 0 8px; color:var(--muted); line-height:1.45; }
+.intro-link { font-weight:600; color:var(--ink); text-underline-offset:2px; }
+.toast:not([hidden]) { display: flex; align-items: center; gap: 16px; }
+.toast[hidden] { display: none; }
+.toast-btn { background: none; border: 0; color: #9fe0b0; font: 700 13px var(--font); text-decoration: underline; cursor: pointer; padding: 4px 2px; }
+
+dialog {
+  border: 0; border-radius: 4px; padding: 0; width: min(720px, calc(100vw - 32px));
+  background: var(--panel); color: var(--ink); box-shadow: 0 4px 20px rgba(0, 0, 0, .2);
+}
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.dialog-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.dialog-body h3 { margin: 0; font-size: 18px; }
+/* Manage drafts */
+.manage-note { margin: 0; color: var(--muted); font-size: 13px; }
+.manage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
+.manage-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+.manage-name { flex: 1; min-width: 160px; display: flex; flex-direction: column; font-weight: 600; }
+.manage-name small { font-weight: 400; color: var(--muted); }
+.btn.danger:hover { color: #b42318; border-color: #b42318; filter: none; }
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

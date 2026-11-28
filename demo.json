@@ -1,0 +1,73 @@
+{
+  "previous_edition": "https://community.giffgaff.com/d/10000001-the-gaff-demo-last-week",
+  "happenings": {
+    "enabled": true,
+    "stories": [
+      {
+        "title": "Double data on 12-month plans this weekend",
+        "link": "https://community.giffgaff.com/d/10000002-demo-double-data-weekend",
+        "quote": "From Friday to Sunday, anyone moving to a 12-month plan gets double the data for the whole year.\n\nYou can switch in the app or on the website, and your current plan carries on until the new one starts."
+      },
+      {
+        "title": "The community quiz is back",
+        "link": "https://community.giffgaff.com/d/10000003-demo-community-quiz",
+        "quote": "Our monthly quiz returns on Thursday at 7pm, with ten questions on everything from phones to 90s pop.\n\nThe top three scores win payback points."
+      }
+    ],
+    "buzzing": [
+      { "title": "Setting up an eSIM on a new phone", "link": "https://community.giffgaff.com/d/10000004-demo-esim-new-phone" },
+      { "title": "Keeping your number when you switch", "link": "https://community.giffgaff.com/d/10000005-demo-keep-your-number" },
+      { "title": "Show us your home screen", "link": "https://community.giffgaff.com/d/10000006-demo-home-screens" }
+    ]
+  },
+  "say_hello": {
+    "enabled": true,
+    "members": [
+      {
+        "avatar": 6,
+        "title": "Hello from a new gaffer in Leeds",
+        "link": "https://community.giffgaff.com/d/10000007-demo-hello-from-leeds",
+        "greeting": "Hiya and welcome to the community @demo_lena",
+        "quote": "Just joined after years with another network. Already loving the app!"
+      },
+      {
+        "avatar": 8,
+        "title": "First phone, first SIM",
+        "link": "https://community.giffgaff.com/d/10000008-demo-first-phone",
+        "greeting": "Welcome aboard @demo_sam",
+        "quote": "My mum set me up with giffgaff for my first phone. Hello everyone!"
+      }
+    ]
+  },
+  "giffgaffiversary": {
+    "enabled": true,
+    "posts": [
+      {
+        "title": "Ten years with giffgaff today",
+        "link": "https://community.giffgaff.com/d/10000009-demo-ten-years",
+        "greeting": "Congratulations @demo_priya!",
+        "quote": "Ten years ago I ordered my first SIM. Still here, still happy."
+      }
+    ]
+  },
+  "photo_of_the_week": {
+    "enabled": true,
+    "photo_title": "Frosty morning on the canal",
+    "link": "https://community.giffgaff.com/d/10000010-demo-frosty-canal",
+    "by": "demo_alex",
+    "comments": [
+      { "text": "Gorgeous light", "by": "demo_jo" },
+      { "text": "Makes me want to go for a walk", "by": "demo_ravi" }
+    ]
+  },
+  "sections": [
+    {
+      "title": "Tech News",
+      "author": "benballer",
+      "headline": "Phones that last longer are on the way",
+      "body": "New rules mean phone makers will have to offer spare parts and software updates for longer.\n\nWould a longer-lasting phone change how often you upgrade?",
+      "source": "https://www.example.com/news/longer-lasting-phones"
+    }
+  ],
+  "_done": { "header": true, "happenings": true }
+}
