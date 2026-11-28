@@ -371,7 +371,7 @@
 
   const api = {
     IMAGES, AVATARS, DEFAULT_AUTHORS, SAY_HELLO_INTRO, SAY_HELLO_OUTRO, GIFFGAFFIVERSARY_INTRO, SECTION_LABELS, SECTION_KEYS,
-    EditionError, ordinalDate, parseDate, isoDate, todayUTC, nextFriday, DAY,
+    EditionError, ordinalDate, parseDate, isoDate, todayUTC, nextFriday, DAY, issueNumber,
     renderParts, joinParts, render, threadTitle, unclosedBold, fromUi, toUi, renderUi, titleFromLink,
   };
   root.Gaff = api;

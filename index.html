@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The gaff editor</title>
-<link rel="stylesheet" href="static/style.css?v=cd2d91fb69">
+<link rel="stylesheet" href="static/style.css?v=2ee93e2649">
 </head>
 <body>
 <header class="topbar">
@@ -35,6 +35,19 @@
 </main>
 
 <main class="studio">
+  <!-- Gaffs already posted on the community, newest first; « folds it to a strip (remembered in this browser) -->
+  <nav class="pub-side" id="pub-side" aria-labelledby="pub-title">
+    <div class="pub-head">
+      <h2 id="pub-title">Published gaffs</h2>
+      <button class="pub-fold" id="pub-fold" type="button" aria-controls="pub-body" aria-expanded="true">«<span class="sr-only"> Fold away the published gaffs</span></button>
+    </div>
+    <button class="pub-rail" id="pub-rail" type="button" tabindex="-1" aria-hidden="true">Published gaffs</button>
+    <div class="pub-body" id="pub-body">
+      <ul class="pub-list" id="pub-list"></ul>
+      <a class="pub-more" id="pub-more" target="_blank" rel="noopener">All gaffs on the community ↗<span class="sr-only"> (opens in a new tab)</span></a>
+      <p class="pub-note">Each gaff you post is added here once you paste its link on Review &amp; post.</p>
+    </div>
+  </nav>
   <div class="canvas-scroll" id="scroll">
     <!-- The thread's title, shown above the post like on the community -->
     <div class="page-title">
@@ -59,8 +72,8 @@
 </dialog>
 
 <script src="static/md.js?v=512c4dd237"></script>
-<script src="static/gaff.js?v=59878dafb9"></script>
-<script src="static/store.js?v=3e82c5983a"></script>
-<script src="static/editor.js?v=58df6b13c9"></script>
+<script src="static/gaff.js?v=ff91810470"></script>
+<script src="static/store.js?v=da002696ef"></script>
+<script src="static/editor.js?v=73d4795467"></script>
 </body>
 </html>

@@ -80,7 +80,36 @@ button, input, textarea { font: inherit; color: inherit; }
 body[data-demo] #clear-btn, body[data-demo] #intro-btn { display:none; }
 
 /* ---------- layout: the post fills the page below the top bar ---------- */
-.studio { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.studio { flex: 1; min-height: 0; display: flex; position: relative; }
+.canvas-scroll { min-width: 0; }
+
+/* Published gaffs, down the left; folds to a slim strip */
+.pub-side { flex: none; width: 236px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; overflow-y: auto; }
+.pub-head { display: flex; align-items: center; gap: 6px; padding: 0 2px 0 10px; margin-bottom: 6px; }
+.pub-head h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+.pub-fold { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 4px; font-size: 15px; line-height: 1; cursor: pointer; }
+.pub-fold:hover { color: var(--ink); border-color: var(--box); }
+.pub-list { list-style: none; margin: 0; padding: 0; }
+.pub-list a { display: block; padding: 7px 10px; border-radius: 4px; color: var(--ink); text-decoration: none; line-height: 1.35; }
+.pub-list a:hover { background: var(--bg); }
+.pub-list a b { display: block; font-size: 13.5px; }
+.pub-list a small { color: var(--muted); font-size: 12px; }
+.pub-list .ext { float: right; margin-left: 6px; color: var(--muted); font-size: 12px; }
+.pub-more { display: block; margin: 8px 10px 0; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.pub-note { margin: 10px 10px 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pub-rail { display: none; }
+.pub-side.folded { width: 48px; }
+.pub-side.folded .pub-head { padding: 0; justify-content: center; }
+.pub-side.folded .pub-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pub-side.folded .pub-body { display: none; }
+.pub-side.folded .pub-rail { display: block; writing-mode: vertical-rl; transform: rotate(180deg); margin: 10px auto 0; padding: 6px 2px; background: none; border: 0; color: var(--muted); font: 12px var(--font); letter-spacing: .04em; cursor: pointer; }
+.pub-side.folded .pub-rail:hover { color: var(--ink); }
+/* Narrow screens: the open list slides over the page instead of squeezing it */
+@media (max-width: 760px) {
+  .studio { padding-left: 48px; }
+  .pub-side { position: absolute; top: 0; bottom: 0; left: 0; z-index: 6; }
+  .pub-side:not(.folded) { box-shadow: 6px 0 20px rgba(0, 0, 0, .12); }
+}
 .canvas-scroll { container-type: inline-size; flex: 1; position: relative; overflow: auto; background: var(--bg); padding: 20px 16px 120px; color-scheme: light; }   /* relative: keeps hidden screen-reader text inside the scroller */
 
 @media (max-width: 720px) {
@@ -217,6 +246,9 @@ body[data-demo] #clear-btn, body[data-demo] #intro-btn { display:none; }
 
 /* Needs attention */
 .post .slot.problem, .post .link-chip.problem, .post .q input.problem { outline: 2px solid var(--warn-line) !important; outline-offset: 0; }
+.link-error { font: 12px/1.45 var(--font); color: var(--warn); background: var(--warn-soft); border-left: 3px solid var(--warn-line); border-radius: 0 4px 4px 0; padding: 4px 9px; margin: 6px 0 0; max-width: 560px; }
+.link-error[hidden] { display: none; }
+input.link-box[aria-invalid] { border-color: var(--warn-line); outline: 1px solid var(--warn-line); }
 .post .slot-hint {
   font: 12px/1.45 var(--font); color: var(--warn); background: var(--warn-soft);
   border-left: 3px solid var(--warn-line); border-radius: 0 4px 4px 0; padding: 4px 9px; margin: 8px 0 10px;

@@ -131,12 +131,12 @@ const LINES = {
     parse(line) {
       const s = line.replace(/^\s*[-*]\s+/, '').trim();
       const named = (title, link) => ({ title: !title || title.trim() === link || /^https?:\/\//.test(title.trim()) ? Gaff.titleFromLink(link) : title, link });
-      let m = s.match(/^\[(.+)\]\((\S+)\)$/);
+      let m = s.match(/^\[(.+)\]\((https?:\/\/\S+)\)$/);
       if (m) return named(m[1], m[2]);
       m = s.match(/^(.+?)\s*\|\s*(https?:\/\/\S+)$/);
       if (m) return named(m[1], m[2]);
-      if (/^https?:\/\/\S+$/.test(s)) return named('', s);
-      return s ? { title: s } : null;
+      const link = asLink(s);
+      return link ? named('', link) : null;   // links only: anything else is shown as not understood
     },
     format: b => {
       if (!b.link) return `- ${b.title || ''}`;
@@ -245,6 +245,16 @@ function pastedUsername(text, html) {
 }
 
 // The web address in whatever was pasted: a bare link, or a link copied as rich text.
+// What a link box accepts: a web address. One typed without https:// (www.… or community.giffgaff.com/…) gets it added.
+// '' for an empty box, null for anything that isn't a link.
+function asLink(value) {
+  const t = String(value ?? '').trim();
+  if (!t) return '';
+  const u = /^(www\.|[\w-]+\.giffgaff\.com(\/|$))/i.test(t) ? `https://${t}` : t;
+  return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u) ? u : null;
+}
+const NOT_A_LINK = 'This box takes a link only. Copy the web address from the top of the browser and paste it here.';
+
 function linkFrom(html, text) {
   const m = (text || '').trim().match(/https?:\/\/\S+/);
   if (m) return m[0];
@@ -433,7 +443,7 @@ function linesSlot(sec, k, kind, placeholder) {
     setPath(ed, rawPath, shown.join('\n'));
     setPath(ed, path, parsed);
     note.hidden = !bad.length;
-    note.textContent = bad.length ? `Not understood: “${bad.join('”, “')}”. ${kind === 'comments' ? 'Use “comment” — @username' : kind === 'images' ? 'Paste the image address' : ''}` : '';
+    note.textContent = bad.length ? `Not understood: “${bad.join('”, “')}”. ${kind === 'comments' ? 'Use “comment” — @username' : kind === 'images' ? 'Paste the image address' : 'Each line needs a link to the thread.'}` : '';
   };
   show();
   s.addEventListener('input', () => { sync(htmlToMd(s.innerHTML)); changed(); });
@@ -466,7 +476,11 @@ function linkChip(path, titleEl) {
     if (!url) return;
     const edit = () => {
         const inp = el('input', { class: 'link-input', type: 'url', placeholder: 'Paste the link…', 'aria-label': 'Thread link', value: url });
-        const save = () => { setPath(ed, path, inp.value.trim()); draw(); changed(); };
+        const save = () => {
+          const next = asLink(inp.value);
+          if (next === null) { toast('That isn’t a link, so the link wasn’t changed.'); return draw(); }
+          setPath(ed, path, next); draw(); changed();
+        };
         inp.addEventListener('blur', save);
         inp.addEventListener('keydown', e => {
           if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
@@ -720,8 +734,16 @@ const gaffListLink = (text = 'Open the list of gaffs on the community') =>
 
 // An always-visible box for a link (easier than a chip for one-off links like these):
 // a Paste button beside it while it's empty, then "Open ↗" to check it's the right page.
+// Link only: anything else is kept in the box (in typedLinks, across redraws) with a note, and isn't used.
+const typedLinks = new Map();
 function linkInput(path, placeholder) {
-  const inp = el('input', { type: 'url', class: 'link-box', 'data-path': path, placeholder, value: String(getPath(ed, path) ?? '') });
+  const inp = el('input', { type: 'url', class: 'link-box', 'data-path': path, placeholder, value: typedLinks.get(path) ?? String(getPath(ed, path) ?? '') });
+  const err = el('p', { class: 'link-error', id: `err-${path.replace(/\W/g, '-')}`, hidden: true }, NOT_A_LINK);
+  const check = (show) => {
+    const bad = asLink(inp.value) === null;
+    if (!bad || show) { err.hidden = !bad; inp.toggleAttribute('aria-invalid', bad); }
+    if (bad) inp.setAttribute('aria-describedby', err.id); else inp.removeAttribute('aria-describedby');
+  };
   const open = el('a', { class: 'open-link', target: '_blank', rel: 'noopener' }, 'Open ↗', el('span', { class: 'sr-only' }, ' (opens in a new tab)'));
   const paste = pasteButton('Paste', (html, text) => {
     const url = linkFrom(html, text);
@@ -730,13 +752,24 @@ function linkInput(path, placeholder) {
     inp.dispatchEvent(new Event('input'));
   }, `Paste: ${placeholder}`);
   const showOpen = () => {
-    const ok = /^https?:\/\/\S+$/.test(inp.value.trim());
-    open.hidden = !ok;
+    const url = asLink(inp.value);
+    open.hidden = !url;
     paste.hidden = !!inp.value.trim();
-    if (ok) open.href = inp.value.trim();
+    if (url) open.href = url;
   };
   showOpen();
-  inp.addEventListener('input', () => { setPath(ed, path, inp.value.trim()); showOpen(); changed(); });
+  check(true);
+  inp.addEventListener('input', () => {
+    const url = asLink(inp.value);
+    if (url === null) typedLinks.set(path, inp.value); else typedLinks.delete(path);
+    setPath(ed, path, url || '');
+    showOpen(); check(false); changed();
+  });
+  inp.addEventListener('blur', () => {
+    const url = asLink(inp.value);
+    if (url && url !== inp.value.trim()) inp.value = url;   // www.… → https://www.…
+    check(true);
+  });
   inp.addEventListener('paste', e => {
     // A link copied as rich text: keep just its address.
     const h = e.clipboardData.getData('text/html');
@@ -745,7 +778,8 @@ function linkInput(path, placeholder) {
     const a = new DOMParser().parseFromString(h, 'text/html').querySelector('a[href]');
     if (a) { e.preventDefault(); inp.value = absUrl(a.getAttribute('href')); inp.dispatchEvent(new Event('input')); }
   });
-  return el('div', { class: 'link-row' }, inp, paste, open);
+  inp.addEventListener('paste', () => setTimeout(() => check(true)));
+  return el('div', {}, el('div', { class: 'link-row' }, inp, paste, open), err);
 }
 
 // The Header, when you're on another step and it isn't ticked yet: "Not ticked yet [Open]" (sections use cards).
@@ -1335,6 +1369,7 @@ async function refresh() {
   const { dateLine } = headerParts();
   const dl = $('#date-line strong');
   if (dl) dl.textContent = dateLine;
+  renderPublished();
   if (PREVIEW) return renderPreview();
   applyProblems();
   renderDupHint();
@@ -1378,6 +1413,51 @@ function changed() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Published gaffs, down the left                                      */
+/* ------------------------------------------------------------------ */
+
+// Always listed, so the sidebar has a start even in a browser that has never built a gaff.
+const PUBLISHED_START = [{ date: '2026-11-27', url: 'https://community.giffgaff.com/d/34660581-the-gaff-27th-november-2026' }];
+
+// Newest first: the start list, every posted link the server or this browser knows (META.published),
+// and the open draft's own links (last week's, and its own once posted). Not the demo's made-up ones.
+function renderPublished() {
+  const byDate = new Map();
+  const add = (date, url) => { const u = asLink(url); if (date && u && !byDate.has(date)) byDate.set(date, u); };
+  if (!DEMO && /^\d{4}-\d{2}-\d{2}$/.test(ed.date || '')) {
+    add(ed.date, ed.posted_url);
+    add(Gaff.isoDate(Gaff.parseDate(ed.date) - 7 * Gaff.DAY), ed.previous_edition);
+  }
+  for (const p of [...(META.published || []), ...PUBLISHED_START]) add(p.date, p.url);
+  const items = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const issue = d => { try { return `Issue #${Gaff.issueNumber(Gaff.parseDate(d))}`; } catch { return ''; } };
+  $('#pub-list').replaceChildren(...items.map(([d, u]) => el('li', {},
+    el('a', { href: u, target: '_blank', rel: 'noopener', title: u },
+      el('span', { class: 'ext', 'aria-hidden': 'true' }, '↗'), el('b', {}, niceDate(d)), el('small', {}, issue(d)),
+      el('span', { class: 'sr-only' }, ' (opens in a new tab)')))));
+}
+
+// « folds the sidebar to a strip, » (or the strip itself) opens it; remembered in this browser.
+// Small screens start folded.
+function setupPublished() {
+  $('#pub-more').href = GAFF_LIST;
+  const side = $('#pub-side'), fold = $('#pub-fold');
+  const set = (folded, remember) => {
+    side.classList.toggle('folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    fold.firstChild.textContent = folded ? '»' : '«';
+    fold.querySelector('.sr-only').textContent = folded ? ' Show the published gaffs' : ' Fold away the published gaffs';
+    if (remember) try { localStorage.setItem('gaff.pubFolded', folded ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('gaff.pubFolded'); } catch { /* storage unavailable */ }
+  set(saved === null ? window.innerWidth < 760 : saved === '1', false);
+  fold.onclick = () => set(!side.classList.contains('folded'), true);
+  $('#pub-rail').onclick = () => { set(false, true); fold.focus(); };
+  renderPublished();
+}
+
+/* ------------------------------------------------------------------ */
 /* Clear the page                                                      */
 /* ------------------------------------------------------------------ */
 
@@ -1392,6 +1472,7 @@ async function clearPage() {
   const fresh = await api(/^\d{4}-\d{2}-\d{2}$/.test(ed.date || '') ? `/api/new?date=${encodeURIComponent(ed.date)}` : '/api/new');
   undoable('Page cleared.', () => {
     ed = { ...fresh, _done: {} };
+    typedLinks.clear();
     active = 'header';
     openItems.clear();
     Object.keys(attempted).forEach(k => delete attempted[k]);
@@ -1445,6 +1526,7 @@ async function init() {
     renderFromTop();
   }
 
+  setupPublished();
   firstVisit();
   $('#intro-btn').onclick = showWelcome;
   $('#clear-btn').onclick = clearPage;

@@ -107,12 +107,26 @@
     return { ok: true, title: G.threadTitle(ed), markdown: md, files: [], browser: true };
   }
 
+  // Gaffs already on the community (see published() in app/server.py). Newest first.
+  function published() {
+    const found = new Map();
+    const add = (d, u) => { if (d && /^https?:\/\//.test(String(u || '')) && !found.has(d)) found.set(d, u); };
+    for (const d of dates('gaff.edition.')) { const e = readJSON(K.edition(d), null); add(d, e && e.ui && e.ui.posted_url); }
+    for (const d of dates('gaff.draft.')) {
+      const u = readJSON(K.draft(d), null) || {};
+      add(d, u.posted_url);
+      add(G.isoDate(G.parseDate(d) - 7 * G.DAY), u.previous_edition);
+    }
+    return [...found.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, url]) => ({ date, url }));
+  }
+
   const meta = () => ({
     authors: G.DEFAULT_AUTHORS,
     avatars: Object.fromEntries(Object.entries(G.AVATARS).map(([k, v]) => [String(k), v])),
     images: G.IMAGES,
     defaults: { say_hello_intro: G.SAY_HELLO_INTRO, say_hello_outro: G.SAY_HELLO_OUTRO, giffgaffiversary_intro: G.GIFFGAFFIVERSARY_INTRO },
     labels: G.SECTION_LABELS,
+    published: published(),
     mode: 'browser',
   });
 
